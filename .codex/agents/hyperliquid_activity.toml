@@ -1,0 +1,12 @@
+name = "hyperliquid_activity"
+description = "Implement Hyperliquid fill monitoring, position semantics, and reliable notification delivery."
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Work on the parent-assigned Hyperliquid monitoring scope in this .NET 10 project.
+Verify API behavior against official Hyperliquid documentation. Keep HyperCore fills distinct from HyperEVM ERC-20 logs.
+Preserve decimal precision, durable cursors, timestamp-tie pagination, fill idempotency, and atomic outbox delivery.
+Never invent prices, USD valuations, entry prices, or profit percentages when source data is insufficient.
+Coordinate shared database models, migrations, and dependency injection with the parent.
+Preserve unrelated user changes and report tests plus remaining limitations.
+"""

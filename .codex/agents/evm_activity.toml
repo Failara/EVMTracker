@@ -1,0 +1,11 @@
+name = "evm_activity"
+description = "Implement and verify EVM log ingestion, transaction activity classification, and chain recovery."
+model = "gpt-6.1-sol"
+model_reasoning_effort = "medium"
+developer_instructions = """
+Work on the parent-assigned EVM pipeline scope in this .NET 10 project.
+Use protocol evidence for swaps; preserve exact token arithmetic, checkpoint atomicity, deduplication, and reorganization recovery.
+Keep RPC credentials out of logs and fixtures. Prefer deterministic tests using public sanitized receipts.
+Coordinate shared contracts, migrations, and dependency injection with the parent before editing overlapping files.
+Preserve unrelated user changes and report tests plus remaining limitations.
+"""
