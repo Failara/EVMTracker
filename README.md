@@ -145,6 +145,10 @@ To rebuild the Notification projection exclusively from retained integration eve
 
 ## ERC-20 transfer matching
 
+The Indexer groups confirmed wallet-relevant legs by transaction and checks receipt Swap events (V2, Uniswap V3, and Pancake V3). Telegram receives one transaction activity message per subscription, with net swap totals, execution ratio, and sent/received details. Fees and taxes are included in wallet spend. See [transaction-activity.md](docs/operations/transaction-activity.md).
+
+Alerts resolve known exchange names from a bundled 4,957-address Dune source snapshot. Manual wallet aliases take priority, while known sender/recipient addresses show their source names beside shortened addresses and explorer links. See [address-labels.md](docs/operations/address-labels.md) for provenance, refresh commands, and deployment.
+
 The Notification worker consumes confirmed transfer envelopes from `notification-transfer-matcher`. It queries only its local Watchlist projection and compares both normalized participants:
 
 - monitored recipient: incoming;
@@ -162,6 +166,8 @@ Network display names are configured under `NotificationNetworks:Networks`. Unkn
 Orphan events mark matching notifications inactive. Pending alerts are cancelled, while already published alert requests produce one escaped explorer-linked correction. Orphan tombstones prevent late stale observation events from recreating invalid notifications.
 
 ## Service hosts
+
+Hyperliquid perpetual fills are also supported through its public read-only API. Use `/add hyperliquid <account-address> [label]` (or `hypercore`) for long/short opens, increases, partial/full closes, and flips. Alerts show execution value, reported P&L, fees, and the position after each fill. No additional API token is required. Apply the new Notification migration before starting the worker; see [hyperliquid-monitoring.md](docs/operations/hyperliquid-monitoring.md).
 
 | Host | Purpose |
 | --- | --- |

@@ -7,6 +7,7 @@ using EVMTracker.Messaging.Publishing;
 using EVMTracker.Notification.Application.Transfers;
 using EVMTracker.Notification.Domain.Notifications;
 using EVMTracker.Notification.Infrastructure.Persistence;
+using EVMTracker.Notification.Infrastructure.AddressLabels;
 using EVMTracker.Notification.Infrastructure.Persistence.Configurations;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -259,6 +260,73 @@ public sealed class TransferMatchingTests
         Assert.Equal(1, await database.Context.OrphanedTransfers.CountAsync());
     }
 
+    [Fact]
+    public async Task CatalogEnrichmentIsPersistedInDeliveryOutbox()
+    {
+        const string binance = "0xeb2d2f1b8c558a40207669291fda468e50c8a0bb";
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await SeedSubscriptionAsync(database.Context, Guid.NewGuid(), binance, 42, 84, label: null);
+        var processor = new TransferEventProcessor(
+            new WatchlistProjectionStore(database.Context),
+            new TransferNotificationStore(database.Context),
+            new TestNetworkResolver(),
+            new DuneAddressLabelProvider());
+
+        await processor.ProcessAsync(
+            CreateTransferEnvelope(Guid.NewGuid(), OtherAddress, binance), CancellationToken.None);
+
+        var stored = await database.Context.TransferNotifications.SingleAsync();
+        Assert.Equal("Binance Withdrawals 1", stored.Label);
+        var outbox = await database.Context.OutboxMessages.SingleAsync();
+        TelegramDeliveryRequestedV1 delivery = JsonSerializer.Deserialize<TelegramDeliveryRequestedV1>(
+            outbox.Payload, SerializerOptions)!;
+        Assert.Contains("Binance Withdrawals 1", delivery.Message, StringComparison.Ordinal);
+        Assert.Contains($"https://etherscan.io/address/{binance}", delivery.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TransactionActivityIsDeduplicatedAndCorrectedAfterReorganization()
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await SeedSubscriptionAsync(database.Context, Guid.NewGuid(), MonitoredAddress, 42, 84);
+        TransferIntegrationEventEnvelope observed = CreateTransferEnvelope(Guid.NewGuid(), OtherAddress, MonitoredAddress);
+        Erc20TransferObservedV1 transfer = observed.Payload.Deserialize<Erc20TransferObservedV1>(SerializerOptions)!;
+        var activity = new TransactionActivityObservedV1(Guid.NewGuid(), OccurredAt, 1,
+            transfer.TransactionHash, transfer.BlockHash, false, [transfer]);
+        IntegrationEventEnvelope raw = IntegrationEventEnvelopeFactory.Create(activity);
+        var envelope = new TransferIntegrationEventEnvelope(raw.EventId, raw.EventType, raw.EventVersion,
+            raw.OccurredAt, raw.CorrelationId, raw.CausationId, raw.Payload);
+        var processor = new TransactionActivityProcessor(new WatchlistProjectionStore(database.Context),
+            new TransferNotificationStore(database.Context), new TestNetworkResolver());
+        Assert.Equal(1, (await processor.ProcessAsync(envelope, CancellationToken.None)).CreatedNotifications);
+        Assert.Equal(0, (await processor.ProcessAsync(envelope, CancellationToken.None)).CreatedNotifications);
+        var outbox = await database.Context.OutboxMessages.SingleAsync();
+        outbox.ProcessedAtUtc = OccurredAt;
+        await database.Context.SaveChangesAsync();
+        var orphan = new TransferOrphanProcessor(new TransferOrphanStore(database.Context, new TestNetworkResolver()));
+        Assert.Equal(1, (await orphan.ProcessAsync(CreateOrphanEnvelope(Guid.NewGuid()), CancellationToken.None)).CorrectionsCreated);
+        Assert.True((await database.Context.TransferNotifications.SingleAsync()).IsOrphaned);
+    }
+
+    [Fact]
+    public async Task LateTransactionActivityIsSuppressedByOrphanTombstone()
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await SeedSubscriptionAsync(database.Context, Guid.NewGuid(), MonitoredAddress, 42, 84);
+        await new TransferOrphanProcessor(new TransferOrphanStore(database.Context, new TestNetworkResolver()))
+            .ProcessAsync(CreateOrphanEnvelope(Guid.NewGuid()), CancellationToken.None);
+        Erc20TransferObservedV1 transfer = CreateTransferEnvelope(Guid.NewGuid(), OtherAddress, MonitoredAddress)
+            .Payload.Deserialize<Erc20TransferObservedV1>(SerializerOptions)!;
+        IntegrationEventEnvelope raw = IntegrationEventEnvelopeFactory.Create(new TransactionActivityObservedV1(
+            Guid.NewGuid(), OccurredAt, 1, transfer.TransactionHash, transfer.BlockHash, true, [transfer]));
+        var envelope = new TransferIntegrationEventEnvelope(raw.EventId, raw.EventType, raw.EventVersion,
+            raw.OccurredAt, raw.CorrelationId, raw.CausationId, raw.Payload);
+        var processor = new TransactionActivityProcessor(new WatchlistProjectionStore(database.Context),
+            new TransferNotificationStore(database.Context), new TestNetworkResolver());
+        Assert.Equal(0, (await processor.ProcessAsync(envelope, CancellationToken.None)).CreatedNotifications);
+        Assert.Empty(await database.Context.TransferNotifications.ToArrayAsync());
+    }
+
     private const string TokenAddress =
         "0x9999999999999999999999999999999999999999";
 
@@ -273,7 +341,8 @@ public sealed class TransferMatchingTests
         Guid subscriptionId,
         string address,
         long userId,
-        long chatId)
+        long chatId,
+        string? label = "Treasury")
     {
         var store = new WatchlistProjectionStore(context);
         Guid eventId = Guid.NewGuid();
@@ -287,7 +356,7 @@ public sealed class TransferMatchingTests
                 userId,
                 chatId,
                 address,
-                "Treasury",
+                label,
                 [1]),
             CancellationToken.None);
     }

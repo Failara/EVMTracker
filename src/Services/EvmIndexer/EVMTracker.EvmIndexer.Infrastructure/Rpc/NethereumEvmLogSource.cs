@@ -132,6 +132,29 @@ internal sealed class NethereumEvmLogSource : IEvmLogSource
         }
     }
 
+    public async Task<bool> HasSwapEventAsync(long chainId, string transactionHash, string blockHash,
+        CancellationToken cancellationToken)
+    {
+        TransactionReceipt receipt = await ExecuteRpcAsync(chainId, "eth_getTransactionReceipt",
+            () => GetClient(chainId).Eth.Transactions.GetTransactionReceipt.SendRequestAsync(transactionHash)
+                .WaitAsync(requestTimeout, cancellationToken), cancellationToken).ConfigureAwait(false);
+        if (receipt is null || !string.Equals(receipt.BlockHash, blockHash, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("Transaction receipt is unavailable or changed canonical block.");
+        }
+
+        string[] signatures =
+        [
+            "Swap(address,uint256,uint256,uint256,uint256,address)",
+            "Swap(address,address,int256,int256,uint160,uint128,int24)",
+            "Swap(address,address,int256,int256,uint160,uint128,int24,uint128,uint128)",
+        ];
+        string[] topics = signatures.Select(signature => "0x" + Nethereum.Util.Sha3Keccack.Current.CalculateHash(signature)).ToArray();
+        FilterLog[] receiptLogs = receipt.Logs ?? [];
+        return receiptLogs.Any(log => log.Topics.Length > 0 &&
+            topics.Contains(Convert.ToString(log.Topics[0], CultureInfo.InvariantCulture), StringComparer.OrdinalIgnoreCase));
+    }
+
     private Task<FilterLog[]> ReadLogsAsync(
         long chainId,
         NewFilterInput filter,

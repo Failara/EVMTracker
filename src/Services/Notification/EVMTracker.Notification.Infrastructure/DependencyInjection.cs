@@ -2,6 +2,8 @@ using EVMTracker.Messaging;
 using EVMTracker.Notification.Application.Transfers;
 using EVMTracker.Notification.Application.Watchlists;
 using EVMTracker.Notification.Infrastructure.Configuration;
+using EVMTracker.Notification.Infrastructure.AddressLabels;
+using EVMTracker.Notification.Infrastructure.Hyperliquid;
 using EVMTracker.Notification.Infrastructure.Messaging;
 using EVMTracker.Notification.Infrastructure.Persistence;
 using MassTransit;
@@ -47,6 +49,8 @@ public static class DependencyInjection
         services.AddScoped<NotificationDataRetentionService>();
         services.AddHostedService<NotificationDataRetentionWorker>();
         services.AddSingleton<INetworkPresentationResolver, ConfiguredNetworkPresentationResolver>();
+        services.AddSingleton<IAddressLabelProvider, DuneAddressLabelProvider>();
+        services.AddHyperliquidMonitoring(configuration);
         services.AddRabbitMqMessaging(
             configuration,
             registration =>

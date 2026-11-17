@@ -130,6 +130,19 @@ public sealed class EvmIndexerProcessor(
                     CreateIntegrationEvent(transfer, metadata, timeProvider.GetUtcNow())));
         }
 
+        foreach (IGrouping<string, IndexedTransfer> group in indexedTransfers.GroupBy(item => item.Transfer.TransactionHash.Value))
+        {
+            IndexedTransfer first = group.OrderBy(item => item.Transfer.LogIndex).First();
+            bool swap = await logSource.HasSwapEventAsync(network.ChainId, group.Key,
+                first.Transfer.BlockHash.Value, cancellationToken).ConfigureAwait(false);
+            var activity = new TransactionActivityObservedV1(
+                CreateActivityId(first.IntegrationEvent.EventId), timeProvider.GetUtcNow(), network.ChainId,
+                group.Key, first.Transfer.BlockHash.Value, swap,
+                group.OrderBy(item => item.Transfer.LogIndex).Select(item => item.IntegrationEvent).ToArray());
+            int index = indexedTransfers.IndexOf(first);
+            indexedTransfers[index] = first with { TransactionActivity = activity };
+        }
+
         IReadOnlyList<CanonicalBlock> canonicalBlocks = await ReadCanonicalBlocksAsync(
             network,
             blockRange,
@@ -194,7 +207,14 @@ public sealed class EvmIndexerProcessor(
             transfer.TransactionHash.Value,
             transfer.BlockNumber,
             transfer.BlockHash.Value,
-            transfer.LogIndex);
+            transfer.LogIndex) { IncludedInTransactionActivity = true };
+    }
+
+    private static Guid CreateActivityId(Guid observedId)
+    {
+        byte[] bytes = System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes($"transaction-activity:{observedId}"));
+        return new Guid(bytes.AsSpan(0, 16));
     }
 
     private static int GrowRange(int currentRange, int maximumRange) =>

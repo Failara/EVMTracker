@@ -19,4 +19,6 @@ public sealed record Erc20TransferObservedV1(
     public string EventType => TransferEventTypes.Erc20TransferObservedV1;
 
     public int EventVersion => 1;
+
+    public bool IncludedInTransactionActivity { get; init; }
 }

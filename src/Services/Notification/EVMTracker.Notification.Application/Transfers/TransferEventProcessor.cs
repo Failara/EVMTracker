@@ -10,7 +10,8 @@ namespace EVMTracker.Notification.Application.Transfers;
 public sealed class TransferEventProcessor(
     IWatchlistProjectionStore watchlistProjection,
     ITransferNotificationStore notificationStore,
-    INetworkPresentationResolver networkPresentationResolver)
+    INetworkPresentationResolver networkPresentationResolver,
+    IAddressLabelProvider? addressLabels = null)
 {
     private static readonly JsonSerializerOptions SerializerOptions =
         new(JsonSerializerDefaults.Web);
@@ -44,7 +45,9 @@ public sealed class TransferEventProcessor(
                 transfer.ChainId,
                 network.DisplayName,
                 match.Address,
-                match.Label,
+                string.IsNullOrWhiteSpace(match.Label)
+                    ? addressLabels?.Resolve(transfer.ChainId, match.Address)
+                    : match.Label,
                 direction,
                 transfer.TokenContract,
                 transfer.TokenSymbol,
@@ -66,7 +69,7 @@ public sealed class TransferEventProcessor(
                 envelope.OccurredAt,
                 deliveryEventId,
                 notification.TelegramChatId,
-                TransferNotificationRenderer.Render(notification, network.ExplorerBaseUrl),
+                TransferNotificationRenderer.Render(notification, network.ExplorerBaseUrl, addressLabels),
                 "HTML");
             prepared.Add(new PreparedTransferNotification(notification, deliveryRequest));
         }

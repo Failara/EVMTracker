@@ -23,6 +23,36 @@ namespace EVMTracker.Notification.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("EVMTracker.Notification.Infrastructure.Hyperliquid.HyperliquidCursor", b =>
+                {
+                    b.Property<Guid>("SubscriptionId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("NextTime")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("SubscriptionId");
+
+                    b.ToTable("hyperliquid_cursors", "notification");
+                });
+
+            modelBuilder.Entity("EVMTracker.Notification.Infrastructure.Hyperliquid.HyperliquidProcessedFill", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Time")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Time");
+
+                    b.ToTable("hyperliquid_processed_fills", "notification");
+                });
+
             modelBuilder.Entity("EVMTracker.Notification.Infrastructure.Persistence.Entities.InboxMessage", b =>
                 {
                     b.Property<Guid>("EventId")

@@ -137,6 +137,39 @@ public sealed class TransferNotificationTests
         Assert.NotEqual(first, replacement);
     }
 
+    [Fact]
+    public void RendererUsesCatalogNamesAndEscapesThem()
+    {
+        TransferNotification notification = CreateNotification(SubscriptionId, label: null);
+        string message = TransferNotificationRenderer.Render(notification, "https://etherscan.io", new TestLabels());
+
+        Assert.Contains("Wallet: <a href=", message, StringComparison.Ordinal);
+        Assert.Contains("Known wallet (0x222222", message, StringComparison.Ordinal);
+        Assert.Contains("Exchange &lt;hot&gt; &amp; wallet (0x111111", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Exchange <hot>", message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ManualAliasWinsOverCatalogForWalletAndParticipant()
+    {
+        TransferNotification notification = CreateNotification(SubscriptionId, label: "My alias");
+        string message = TransferNotificationRenderer.Render(notification, null, new TestLabels());
+
+        Assert.Contains("Wallet: My alias (", message, StringComparison.Ordinal);
+        Assert.Contains("To: My alias (", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("Known wallet", message, StringComparison.Ordinal);
+    }
+
+    private sealed class TestLabels : IAddressLabelProvider
+    {
+        public string? Resolve(long chainId, string address) => address switch
+        {
+            "0x1111111111111111111111111111111111111111" => "Exchange <hot> & wallet",
+            "0x2222222222222222222222222222222222222222" => "Known wallet",
+            _ => null,
+        };
+    }
+
     private static TransferNotification CreateNotification(
         Guid subscriptionId,
         TransferDirection direction = TransferDirection.Incoming,

@@ -33,6 +33,24 @@ public sealed class EvmIndexerProcessorTests
         Assert.Equal(10, store.Checkpoint?.CurrentRangeSize);
         Assert.Single(store.LastCommittedTransfers);
         Assert.Equal("USDT", store.LastCommittedTransfers[0].TokenMetadata.Symbol);
+        Assert.NotNull(store.LastCommittedTransfers[0].TransactionActivity);
+        Assert.True(store.LastCommittedTransfers[0].IntegrationEvent.IncludedInTransactionActivity);
+    }
+
+    [Fact]
+    public async Task MissingReceiptDoesNotAdvanceCheckpointOrCommitPartialActivity()
+    {
+        var source = new FakeLogSource
+        {
+            Head = 120,
+            Logs = [Erc20TransferLogDecoderTests.CreateTransferLog()],
+            ThrowReceiptFailure = true,
+        };
+        var store = new FakeStateStore();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateProcessor(source, store)
+            .ProcessOnceAsync(CreateConfiguration(startBlock: 100), CancellationToken.None));
+        Assert.Null(store.Checkpoint);
+        Assert.Empty(store.LastCommittedTransfers);
     }
 
     [Fact]
@@ -268,6 +286,13 @@ public sealed class EvmIndexerProcessorTests
         public IReadOnlyList<RawEvmLog> Logs { get; set; } = [];
 
         public bool ThrowRangeLimit { get; set; }
+
+        public bool ThrowReceiptFailure { get; set; }
+
+        public Task<bool> HasSwapEventAsync(long chainId, string transactionHash, string blockHash,
+            CancellationToken cancellationToken) => ThrowReceiptFailure
+                ? Task.FromException<bool>(new InvalidOperationException("Receipt unavailable."))
+                : Task.FromResult(false);
 
         public long? LastFromBlock { get; private set; }
 

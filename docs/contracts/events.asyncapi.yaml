@@ -97,10 +97,12 @@ components:
                 enum:
                   - transfers.erc20-observed.v1
                   - transfers.erc20-orphaned.v1
+                  - transfers.transaction-activity-observed.v1
               payload:
                 oneOf:
                   - $ref: '#/components/schemas/Erc20TransferObservedV1'
                   - $ref: '#/components/schemas/Erc20TransferOrphanedV1'
+                  - $ref: '#/components/schemas/TransactionActivityObservedV1'
     NotificationEnvelope:
       name: NotificationIntegrationEventEnvelope
       payload:
@@ -225,6 +227,10 @@ components:
               pattern: '^[0-9]+$'
             tokenSymbol:
               type: string
+            includedInTransactionActivity:
+              type: boolean
+              default: false
+              description: True when a complete transaction activity event owns user notification delivery; suppress individual-leg alerts.
             tokenName:
               type: [string, 'null']
             tokenDecimals:
@@ -243,6 +249,27 @@ components:
               type: integer
               format: int64
               minimum: 0
+    TransactionActivityObservedV1:
+      description: Complete wallet-relevant ERC-20 legs from a single canonical transaction. Swap evidence comes from receipt events. Consumers prepare one alert per matching subscription.
+      allOf:
+        - $ref: '#/components/schemas/EventBase'
+        - type: object
+          required: [chainId, transactionHash, blockHash, hasSwapEvent, transfers]
+          properties:
+            chainId:
+              type: integer
+              format: int64
+            transactionHash:
+              $ref: '#/components/schemas/Hash32'
+            blockHash:
+              $ref: '#/components/schemas/Hash32'
+            hasSwapEvent:
+              type: boolean
+            transfers:
+              type: array
+              minItems: 1
+              items:
+                $ref: '#/components/schemas/Erc20TransferObservedV1'
     Erc20TransferOrphanedV1:
       allOf:
         - $ref: '#/components/schemas/EventBase'

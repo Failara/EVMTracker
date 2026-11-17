@@ -155,7 +155,7 @@ public sealed class TelegramCommandService(
     }
 
     private string CreateWelcomeText() =>
-        "Welcome to EVMTracker. I monitor ERC-20 activity for your EVM addresses.\n\n" +
+        "Welcome to EVMTracker. I monitor transfers, swaps, and Hyperliquid perpetual activity for your addresses.\n\n" +
         CreateHelpText();
 
     private string CreateHelpText() =>
@@ -165,6 +165,8 @@ public sealed class TelegramCommandService(
         "/remove <network> <0x-address>\n" +
         "/status\n" +
         "/help\n\n" +
+        "Hyperliquid perpetuals: /add hyperliquid <account-address> [label]\n" +
+        "Use the account or subaccount address, not an API agent wallet.\n\n" +
         "Networks: " + string.Join(
             ", ",
             chainCatalog.Networks.Select(network => network.Name));

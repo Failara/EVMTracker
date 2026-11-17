@@ -102,6 +102,7 @@ public sealed class ContractCompatibilityTests
         Assert.Equal("watchlist.projection-reset.v1", WatchlistEventTypes.ProjectionResetV1);
         Assert.Equal("transfers.erc20-observed.v1", TransferEventTypes.Erc20TransferObservedV1);
         Assert.Equal("transfers.erc20-orphaned.v1", TransferEventTypes.Erc20TransferOrphanedV1);
+        Assert.Equal("transfers.transaction-activity-observed.v1", TransferEventTypes.TransactionActivityObservedV1);
         Assert.Equal(
             "notifications.telegram-delivery-requested.v1",
             NotificationEventTypes.TelegramDeliveryRequestedV1);

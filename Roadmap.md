@@ -12,6 +12,12 @@ The short version: Phases 1 through 13 are implemented. The repository has a bui
 
 ### Implemented
 
+- Transaction-level ERC-20 activity alerts with verified V2/V3 swap evidence, net wallet totals including fee/tax legs, counterparty labels, deduplication, and reorganization corrections.
+- Hyperliquid perpetual monitoring through the public fill API with explicit wallet subscriptions, durable cursor/outbox persistence, long/short lifecycle alerts, fees, realized P&L, and bounded fill history.
+- Project `.codex/agents` roles using `gpt-6.1-sol` with `medium` reasoning for EVM activity, Hyperliquid activity, and pipeline review.
+
+- Known exchange address naming from a bundled 4,957-address Dune `cex_evms.addresses` source snapshot, with sender/recipient enrichment, manual alias priority, safe HTML rendering, provenance, and a reproducible importer. See `docs/operations/address-labels.md`.
+
 The repository currently contains:
 
 - `Roadmap.md` with the MVP scope, proposed architecture, project structure, implementation phases, testing strategy, and thesis evaluation plan.

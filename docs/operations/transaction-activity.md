@@ -1,0 +1,15 @@
+# EVM transaction activity and swaps
+
+The Indexer continues to use address-filtered ERC-20 logs. It groups the complete confirmed range by transaction, fetches each matching transaction receipt, verifies the receipt's canonical block hash, and checks V2, Uniswap V3, and Pancake V3 Swap event signatures. Receipt failures stop that batch before checkpoint advancement; the normal worker retries it. An unavailable receipt never silently discards a transfer.
+
+Each transaction produces a durable `transfers.transaction-activity-observed.v1` outbox event containing all relevant ERC-20 legs. It is committed with the processed transfers and checkpoint. Existing per-leg observations are marked `includedInTransactionActivity`; the live Notification consumer skips those to prevent duplicate alerts. Historical events without that flag retain their old behavior. Consumers must be upgraded before Indexers begin emitting marked observations.
+
+The Notification service finds each matching subscription, nets token flows across every wallet leg (including token taxes and router fees), and creates one alert. A transaction is labelled Swap only when its receipt has a recognized Swap event and its wallet has exactly one net asset spent and one net asset received. Other combinations are shown as transaction activity with explicit sent/received legs. This is deliberately conservative for multi-asset protocols. The event signature is evidence of a protocol event, not a full verification of an arbitrary contract's implementation.
+
+Amounts use integer raw values and token decimals. Where both amounts fit decimal arithmetic, the alert includes the quote-token execution ratio. No external USD market price is fabricated. Missing decimals preserve raw quantities. Native-coin movement, traces, V4 swaps, arbitrary protocol-specific trades, USD mark prices and historical market valuation require additional sources and are not covered by this ERC-20 model.
+
+The first matching log identifies a transaction notification in the existing durable notification ledger. All transaction logs share one canonical block, so normal orphan messages cancel or correct the grouped alert; a late transaction activity event is suppressed by the first matching log's orphan tombstone. Replayed event IDs are inbox-deduplicated. Reappearance in another canonical block reuses the logical notification but creates a new delivery identity.
+
+Known Dune exchange names and manual aliases remain available in transfer detail lines. Detail lists are bounded to keep Telegram messages below its text limit while retaining the full transaction link. Large transactions can be inspected in the explorer.
+
+Real BSC receipts supplied by the user are stored under `test/Fixtures/BscSwaps/`. The `c752...17a7` receipt spends a total of **15144.705791171883405602 Sue**, including its **151.447057911718834056 Sue** tax leg, and receives **10.930773638090860783 USDT**. The `94e8...df27` receipt spends **160 USDT** including its 0.8 fee and receives **216932.467111875104762524 Sue**. Regression tests protect those net totals rather than the misleading first tax leg.

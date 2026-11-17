@@ -26,6 +26,12 @@ public sealed class ConfiguredChainCatalog : IChainCatalog
             return null;
         }
 
-        return networksByName.GetValueOrDefault(name.Trim());
+        string normalizedName = name.Trim();
+        if (string.Equals(normalizedName, "hypercore", StringComparison.OrdinalIgnoreCase))
+        {
+            normalizedName = "hyperliquid";
+        }
+
+        return networksByName.GetValueOrDefault(normalizedName);
     }
 }

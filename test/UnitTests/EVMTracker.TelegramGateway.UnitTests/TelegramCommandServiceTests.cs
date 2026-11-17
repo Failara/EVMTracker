@@ -121,12 +121,31 @@ public sealed class TelegramCommandServiceTests
         Assert.Contains("is available", response, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("hyperliquid")]
+    [InlineData("hypercore")]
+    public async Task HyperliquidCommandUsesExplicitPerpetualSubscription(string network)
+    {
+        var client = new FakeWatchlistClient
+        {
+            AddResult = WatchlistClientResult.Success(
+                CreateAddress("0x52908400098527886E0F7030069857D2E4169EE7", "Perps")),
+        };
+        string response = await CreateService(client).HandleAsync(
+            CreateRequest($"/add {network} 0x52908400098527886E0F7030069857D2E4169EE7 Perps"),
+            CancellationToken.None);
+
+        Assert.Equal(1337, client.LastAddRequest!.ChainId);
+        Assert.Contains("Hyperliquid Perpetuals", response, StringComparison.Ordinal);
+    }
+
     private static TelegramCommandService CreateService(IWatchlistClient client) =>
         new(
             new ConfiguredChainCatalog(
                 [
                     new ChainNetwork("ethereum", "Ethereum", 1),
                     new ChainNetwork("sepolia", "Sepolia", 11155111),
+                    new ChainNetwork("hyperliquid", "Hyperliquid Perpetuals", 1337),
                 ]),
             client);
 

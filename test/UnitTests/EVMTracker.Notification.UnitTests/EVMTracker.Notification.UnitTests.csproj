@@ -18,5 +18,6 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <None Include="../../Fixtures/BscSwaps/*.json" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

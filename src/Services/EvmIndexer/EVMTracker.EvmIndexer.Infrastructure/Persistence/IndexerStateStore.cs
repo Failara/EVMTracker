@@ -185,6 +185,10 @@ internal sealed class IndexerStateStore(IndexerDbContext dbContext) : IIndexerSt
             }
 
             dbContext.OutboxMessages.Add(ToOutbox(integrationEvent, null));
+            if (indexedTransfer.TransactionActivity is { } activity)
+            {
+                dbContext.OutboxMessages.Add(ToOutbox(activity, integrationEvent.EventId));
+            }
             insertedCount++;
         }
 

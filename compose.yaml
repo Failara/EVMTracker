@@ -272,6 +272,7 @@ services:
     environment:
       <<: *application-environment
       ConnectionStrings__Notification: Host=notification-db;Port=5432;Database=${NOTIFICATION_DB_NAME:-evmtracker_notification};Username=${NOTIFICATION_DB_USER:-evmtracker_notification};Password=${NOTIFICATION_DB_PASSWORD:?Set NOTIFICATION_DB_PASSWORD in .env}
+      HyperliquidMonitoring__Enabled: ${HYPERLIQUID_ENABLED:-true}
     ports:
       - "5212:8080"
     depends_on:

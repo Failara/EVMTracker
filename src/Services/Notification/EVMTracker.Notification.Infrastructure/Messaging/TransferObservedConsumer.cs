@@ -10,7 +10,8 @@ namespace EVMTracker.Notification.Infrastructure.Messaging;
 internal sealed class TransferObservedConsumer(
     TransferEventProcessor observedProcessor,
     TransferOrphanProcessor orphanProcessor,
-    ILogger<TransferObservedConsumer> logger)
+    ILogger<TransferObservedConsumer> logger,
+    TransactionActivityProcessor activityProcessor)
     : IConsumer<TransferIntegrationEventEnvelope>
 {
     public async Task Consume(ConsumeContext<TransferIntegrationEventEnvelope> context)
@@ -31,6 +32,10 @@ internal sealed class TransferObservedConsumer(
             });
         if (context.Message.EventType == TransferEventTypes.Erc20TransferObservedV1)
         {
+            if (context.Message.Payload.TryGetProperty("includedInTransactionActivity", out System.Text.Json.JsonElement included) && included.GetBoolean())
+            {
+                return;
+            }
             TransferProcessingResult result = await observedProcessor.ProcessAsync(
                 context.Message,
                 context.CancellationToken).ConfigureAwait(false);
@@ -39,6 +44,12 @@ internal sealed class TransferObservedConsumer(
                 result.CreatedNotifications);
             activity?.SetTag("notification.matches", result.MatchedSubscriptions);
             activity?.SetTag("notification.created", result.CreatedNotifications);
+            return;
+        }
+
+        if (envelope.EventType == TransferEventTypes.TransactionActivityObservedV1)
+        {
+            await activityProcessor.ProcessAsync(envelope, context.CancellationToken).ConfigureAwait(false);
             return;
         }
 

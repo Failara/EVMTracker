@@ -36,7 +36,6 @@ internal sealed class TransferNotificationStore(NotificationDbContext dbContext)
                 orphan =>
                     orphan.ChainId == sample.Notification.ChainId &&
                     orphan.TransactionHash == sample.Notification.TransactionHash &&
-                    orphan.LogIndex == sample.Notification.LogIndex &&
                     orphan.FormerBlockHash == sample.Notification.BlockHash,
                 cancellationToken).ConfigureAwait(false))
         {
