@@ -22,6 +22,11 @@ public sealed class TransferEventProcessor(
     {
         ArgumentNullException.ThrowIfNull(envelope);
         Erc20TransferObservedV1 transfer = Deserialize(envelope);
+        if (TokenAuthenticityPolicy.IsBlocked(transfer.ChainId, transfer.TokenContract, transfer.TokenSymbol, transfer.TokenName))
+        {
+            await notificationStore.PersistAsync(envelope, [], cancellationToken).ConfigureAwait(false);
+            return new TransferProcessingResult(0, 0);
+        }
         IReadOnlyList<ProjectedWatchlistEntry> matches =
             await watchlistProjection.FindMatchesAsync(
                 transfer.ChainId,

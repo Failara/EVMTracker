@@ -6,8 +6,8 @@ using EVMTracker.Contracts.Watchlists;
 using EVMTracker.Messaging.Publishing;
 using EVMTracker.Notification.Application.Transfers;
 using EVMTracker.Notification.Domain.Notifications;
-using EVMTracker.Notification.Infrastructure.Persistence;
 using EVMTracker.Notification.Infrastructure.AddressLabels;
+using EVMTracker.Notification.Infrastructure.Persistence;
 using EVMTracker.Notification.Infrastructure.Persistence.Configurations;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -325,6 +325,85 @@ public sealed class TransferMatchingTests
             new TransferNotificationStore(database.Context), new TestNetworkResolver());
         Assert.Equal(0, (await processor.ProcessAsync(envelope, CancellationToken.None)).CreatedNotifications);
         Assert.Empty(await database.Context.TransferNotifications.ToArrayAsync());
+    }
+
+    [Theory]
+    [InlineData("0x38f06e14fdc2014fde8f7a53c0000ccbb6d672a0")]
+    [InlineData("0x11ef45694dcc5def3378f65f00259cbc0b4e8211")]
+    public async Task LegacyQueuedFraudIsAcknowledgedWithoutAlert(string token)
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await SeedBscSubscriptionAsync(database.Context);
+        TransferIntegrationEventEnvelope envelope = CreateTransferEnvelope(Guid.NewGuid(), OtherAddress, MonitoredAddress);
+        Erc20TransferObservedV1 transfer = envelope.Payload.Deserialize<Erc20TransferObservedV1>(SerializerOptions)!;
+        envelope = envelope with
+        {
+            Payload = JsonSerializer.SerializeToElement(transfer with
+            {
+                ChainId = 56,
+                TokenContract = token,
+                TokenSymbol = "USDT",
+                TokenName = "Tether USD",
+            }, SerializerOptions)
+        };
+        var processor = CreateProcessor(database.Context);
+        Assert.Equal(0, (await processor.ProcessAsync(envelope, CancellationToken.None)).CreatedNotifications);
+        Assert.Empty(await database.Context.OutboxMessages.ToArrayAsync());
+        Assert.True(await database.Context.InboxMessages.AnyAsync(item => item.EventId == envelope.EventId));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MixedActivityRetainsSueButSuppressesFraudAndSwapClaim(bool onlyFraud)
+    {
+        await using TestDatabase database = await TestDatabase.CreateAsync();
+        await SeedBscSubscriptionAsync(database.Context);
+        Erc20TransferObservedV1 seed = CreateTransferEnvelope(Guid.NewGuid(), OtherAddress, MonitoredAddress)
+            .Payload.Deserialize<Erc20TransferObservedV1>(SerializerOptions)!;
+        Erc20TransferObservedV1 sue = seed with { ChainId = 56, TokenSymbol = "Sue", TokenName = "Sue" };
+        Erc20TransferObservedV1 fake = sue with
+        {
+            EventId = Guid.NewGuid(),
+            TokenContract = "0x38f06e14fdc2014fde8f7a53c0000ccbb6d672a0",
+            TokenSymbol = "USDT",
+            TokenName = "Tether USD",
+            FromAddress = MonitoredAddress,
+            ToAddress = OtherAddress,
+            LogIndex = sue.LogIndex + 1,
+        };
+        IntegrationEventEnvelope raw = IntegrationEventEnvelopeFactory.Create(new TransactionActivityObservedV1(
+            Guid.NewGuid(), OccurredAt, 56, sue.TransactionHash, sue.BlockHash, true, onlyFraud ? [fake] : [sue, fake]));
+        var envelope = new TransferIntegrationEventEnvelope(raw.EventId, raw.EventType, raw.EventVersion,
+            raw.OccurredAt, raw.CorrelationId, raw.CausationId, raw.Payload);
+        var processor = new TransactionActivityProcessor(new WatchlistProjectionStore(database.Context),
+            new TransferNotificationStore(database.Context), new TestNetworkResolver());
+        int created = (await processor.ProcessAsync(envelope, CancellationToken.None)).CreatedNotifications;
+        if (onlyFraud)
+        {
+            Assert.Equal(0, created);
+            Assert.Empty(await database.Context.OutboxMessages.ToArrayAsync());
+            Assert.True(await database.Context.InboxMessages.AnyAsync(item => item.EventId == envelope.EventId));
+            return;
+        }
+        Assert.Equal(1, created);
+        var outbox = await database.Context.OutboxMessages.SingleAsync();
+        string message = JsonSerializer.Deserialize<TelegramDeliveryRequestedV1>(outbox.Payload, SerializerOptions)!.Message;
+        Assert.Contains("Sue", message, StringComparison.Ordinal);
+        Assert.Contains("Unverified token", message, StringComparison.Ordinal);
+        Assert.Contains(sue.TokenContract, message, StringComparison.Ordinal);
+        Assert.Contains("Suspect token legs suppressed", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("🔀 Swap", message, StringComparison.Ordinal);
+        Assert.DoesNotContain(fake.TokenContract, message, StringComparison.Ordinal);
+        Assert.DoesNotContain("USDT", message, StringComparison.Ordinal);
+    }
+
+    private static async Task SeedBscSubscriptionAsync(NotificationDbContext context)
+    {
+        Guid eventId = Guid.NewGuid();
+        await new WatchlistProjectionStore(context).ApplyAddedAsync(eventId, OccurredAt,
+            new AddressAddedV1(eventId, OccurredAt, Guid.NewGuid(), 42, 84, MonitoredAddress, "Wallet", [56]),
+            CancellationToken.None);
     }
 
     private const string TokenAddress =

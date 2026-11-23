@@ -33,10 +33,13 @@ public sealed class TransactionActivityProcessor(
         foreach (ProjectedWatchlistEntry subscription in subscriptions.Where(subscription =>
             subscription.ChainId == activity.ChainId))
         {
-            Erc20TransferObservedV1[] legs = activity.Transfers.Where(transfer =>
+            Erc20TransferObservedV1[] walletLegs = activity.Transfers.Where(transfer =>
                 string.Equals(transfer.FromAddress, subscription.Address, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(transfer.ToAddress, subscription.Address, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(transfer => transfer.LogIndex).ToArray();
+            Erc20TransferObservedV1[] legs = walletLegs.Where(transfer => !TokenAuthenticityPolicy.IsBlocked(
+                transfer.ChainId, transfer.TokenContract, transfer.TokenSymbol, transfer.TokenName)).ToArray();
+            bool suppressedLegs = legs.Length != walletLegs.Length;
             if (legs.Length == 0) { continue; }
             Erc20TransferObservedV1 first = legs[0];
             bool from = string.Equals(first.FromAddress, subscription.Address, StringComparison.OrdinalIgnoreCase);
@@ -52,7 +55,8 @@ public sealed class TransactionActivityProcessor(
             Guid deliveryId = NotificationDeliveryIdentity.CreateTransferDeliveryId(notification.Id, notification.BlockHash);
             prepared.Add(new PreparedTransferNotification(notification, new TelegramDeliveryRequestedV1(
                 deliveryId, envelope.OccurredAt, deliveryId, subscription.TelegramChatId,
-                TransactionActivityRenderer.Render(notification, legs, activity.HasSwapEvent, network.ExplorerBaseUrl, labels), "HTML")));
+                TransactionActivityRenderer.Render(notification, legs, activity.HasSwapEvent && !suppressedLegs,
+                    network.ExplorerBaseUrl, labels, suppressedLegs), "HTML")));
         }
 
         int inserted = await store.PersistAsync(envelope, prepared, cancellationToken).ConfigureAwait(false);

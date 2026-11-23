@@ -10,7 +10,11 @@
 .packages/
 TestResults/
 coverage/
-docs/thesis/results/
+docs/thesis/
+output/
+tmp/
+artifacts/
+.codex/
 .env
 .env.*
 !.env.example

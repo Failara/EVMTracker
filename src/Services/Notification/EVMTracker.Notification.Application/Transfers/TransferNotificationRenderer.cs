@@ -38,6 +38,8 @@ public static class TransferNotificationRenderer
             $"From: {LinkOrText(ParticipantLabel(notification.FromAddress), explorerBaseUrl, "address", notification.FromAddress)}",
             $"To: {LinkOrText(ParticipantLabel(notification.ToAddress), explorerBaseUrl, "address", notification.ToAddress)}",
             $"Token: {LinkOrText(tokenLabel, explorerBaseUrl, "token", notification.TokenContract)}",
+            $"Contract: {LinkOrText(notification.TokenContract, explorerBaseUrl, "token", notification.TokenContract)}" +
+                (TokenAuthenticityPolicy.IsVerified(notification.ChainId, notification.TokenContract) ? string.Empty : " · Unverified token"),
             $"Transaction: {LinkOrText(Shorten(notification.TransactionHash), explorerBaseUrl, "tx", notification.TransactionHash)}",
             $"Block: {notification.BlockNumber} · Confirmed");
     }

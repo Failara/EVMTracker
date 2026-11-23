@@ -12,6 +12,8 @@ The short version: Phases 1 through 13 are implemented. The repository has a bui
 
 ### Implemented
 
+- Chain-scoped BSC token identity checks that suppress known spoof contracts and canonical-token impersonation while retaining unknown tokens, plus full token-contract display and preview-free Telegram messages.
+
 - Transaction-level ERC-20 activity alerts with verified V2/V3 swap evidence, net wallet totals including fee/tax legs, counterparty labels, deduplication, and reorganization corrections.
 - Hyperliquid perpetual monitoring through the public fill API with explicit wallet subscriptions, durable cursor/outbox persistence, long/short lifecycle alerts, fees, realized P&L, and bounded fill history.
 - Project `.codex/agents` roles using `gpt-6.1-sol` with `medium` reasoning for EVM activity, Hyperliquid activity, and pipeline review.

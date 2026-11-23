@@ -170,6 +170,14 @@ public sealed class TransferNotificationTests
         };
     }
 
+    [Fact]
+    public void UnknownTokenDisplaysItsContractAndUnverifiedStatus()
+    {
+        TransferNotification notification = CreateNotification(SubscriptionId, tokenSymbol: "Sue", tokenName: "Sue");
+        string message = TransferNotificationRenderer.Render(notification, null);
+        Assert.Contains("Contract: " + notification.TokenContract + " · Unverified token", message, StringComparison.Ordinal);
+    }
+
     private static TransferNotification CreateNotification(
         Guid subscriptionId,
         TransferDirection direction = TransferDirection.Incoming,

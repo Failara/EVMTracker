@@ -145,6 +145,8 @@ To rebuild the Notification projection exclusively from retained integration eve
 
 ## ERC-20 transfer matching
 
+Alert preparation checks BSC token identity against pinned USDT, USDC, and WBNB contracts, suppresses conflicting name/symbol claims and known spoof contracts, and keeps other tokens visible as unverified with their contract address. Telegram link previews are disabled. See [token-authenticity.md](docs/operations/token-authenticity.md) for the exact scope and limitations.
+
 The Indexer groups confirmed wallet-relevant legs by transaction and checks receipt Swap events (V2, Uniswap V3, and Pancake V3). Telegram receives one transaction activity message per subscription, with net swap totals, execution ratio, and sent/received details. Fees and taxes are included in wallet spend. See [transaction-activity.md](docs/operations/transaction-activity.md).
 
 Alerts resolve known exchange names from a bundled 4,957-address Dune source snapshot. Manual wallet aliases take priority, while known sender/recipient addresses show their source names beside shortened addresses and explorer links. See [address-labels.md](docs/operations/address-labels.md) for provenance, refresh commands, and deployment.

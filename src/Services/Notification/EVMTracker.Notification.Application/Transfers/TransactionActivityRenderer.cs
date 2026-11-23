@@ -9,7 +9,7 @@ namespace EVMTracker.Notification.Application.Transfers;
 public static class TransactionActivityRenderer
 {
     public static string Render(TransferNotification notification, IReadOnlyList<Erc20TransferObservedV1> transfers,
-        bool hasSwapEvent, string? explorer, IAddressLabelProvider? labels = null)
+        bool hasSwapEvent, string? explorer, IAddressLabelProvider? labels = null, bool suppressedLegs = false)
     {
         ArgumentNullException.ThrowIfNull(notification);
         ArgumentNullException.ThrowIfNull(transfers);
@@ -36,6 +36,7 @@ public static class TransactionActivityRenderer
         {
             $"<b>{Encode(Name(wallet))}</b> · {Encode(notification.NetworkName)}",
         };
+        if (suppressedLegs) { lines.Add("Suspect token legs suppressed; remaining activity shown below."); }
         if (swap)
         {
             var sold = outgoing[0];
@@ -62,13 +63,15 @@ public static class TransactionActivityRenderer
                 break;
             }
             string amount = TokenAmountFormatter.Format(transfer.RawValue, transfer.TokenDecimals);
+            string tokenIdentity = $" · Contract: {Link(transfer.TokenContract, transfer.TokenContract, "token")}" +
+                (TokenAuthenticityPolicy.IsVerified(notification.ChainId, transfer.TokenContract) ? string.Empty : " · Unverified token");
             if (Same(transfer.FromAddress))
             {
-                lines.Add($"Sent: {Encode(amount)} {Encode(transfer.TokenSymbol)} · To: {Link(Name(transfer.ToAddress), transfer.ToAddress)}");
+                lines.Add($"Sent: {Encode(amount)} {Encode(transfer.TokenSymbol)} · To: {Link(Name(transfer.ToAddress), transfer.ToAddress)}{tokenIdentity}");
             }
             if (Same(transfer.ToAddress))
             {
-                lines.Add($"Received: {Encode(amount)} {Encode(transfer.TokenSymbol)} · From: {Link(Name(transfer.FromAddress), transfer.FromAddress)}");
+                lines.Add($"Received: {Encode(amount)} {Encode(transfer.TokenSymbol)} · From: {Link(Name(transfer.FromAddress), transfer.FromAddress)}{tokenIdentity}");
             }
         }
         lines.Add(Link("Tx hash", notification.TransactionHash, "tx") + " · Confirmed");

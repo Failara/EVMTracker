@@ -95,6 +95,7 @@ public sealed partial class TelegramPollingWorker(
         await botClient.SendMessage(
             message.Chat.Id,
             response,
+            linkPreviewOptions: LinkPreviewOptions.Disabled,
             cancellationToken: cancellationToken).ConfigureAwait(false);
     }
 

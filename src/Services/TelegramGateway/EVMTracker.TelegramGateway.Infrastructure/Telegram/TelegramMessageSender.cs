@@ -27,6 +27,7 @@ internal sealed class TelegramMessageSender(ITelegramBotClient botClient)
                 chatId,
                 message,
                 parseMode: telegramParseMode,
+                linkPreviewOptions: LinkPreviewOptions.Disabled,
                 cancellationToken: cancellationToken).ConfigureAwait(false);
             return TelegramSendResult.Success(sent.Id);
         }
